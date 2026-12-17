@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Valuation — DCF &amp; Intrinsic Value Calculator</title>
+  <meta name="description" content="Open-source stock valuation CLI in pure Python: 10-year DCF model with Gordon growth terminal value, per-share intrinsic value, and margin of safety." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #070b12; --bg-elevated: #0d1420; --bg-card: rgba(15, 23, 36, 0.78); --border: rgba(148, 163, 184, 0.14); --border-strong: rgba(251, 191, 36, 0.36); --text: #f1f5f9; --text-muted: #94a3b8; --text-dim: #64748b; --accent: #fbbf24; --accent-2: #34d399; --rose: #fb7185; --accent-glow: rgba(251, 191, 36, 0.16); --radius: 14px; --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--sans); background-color: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased; background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(251, 191, 36, 0.13), transparent 70%), radial-gradient(ellipse 60% 40% at 85% 15%, rgba(52, 211, 153, 0.08), transparent 65%), linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px); background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px; }
+    a { color: inherit; text-decoration: none; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    header { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(7, 11, 18, 0.8); border-bottom: 1px solid var(--border); }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.98rem; letter-spacing: -0.02em; }
+    .brand-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(52, 211, 153, 0.2)); border: 1px solid var(--border-strong); color: var(--accent); font-family: var(--mono); font-size: 0.78rem; font-weight: 700; }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 0.9rem; color: var(--text-muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-social { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); transition: color 0.16s ease; }
+    .nav-social:hover { color: var(--accent); }
+    .nav-cta { padding: 8px 14px; border-radius: 9px; background: rgba(251, 191, 36, 0.12); border: 1px solid var(--border-strong); color: var(--accent) !important; font-weight: 600; font-size: 0.85rem; transition: background 0.18s ease, transform 0.18s ease; }
+    .nav-cta:hover { background: rgba(251, 191, 36, 0.22); transform: translateY(-1px); }
+    .hero { padding: 80px 0 54px; text-align: center; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.28); color: #fde68a; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 22px; }
+    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    h1 { font-size: clamp(2.5rem, 6vw, 4.15rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.08; margin-bottom: 18px; background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-sub { max-width: 670px; margin: 0 auto 32px; font-size: 1.1rem; color: var(--text-muted); }
+    .hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-bottom: 44px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; font-family: var(--sans); border: 1px solid var(--border); transition: all 0.18s ease; cursor: pointer; }
+    .btn-primary { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1a1100; border-color: transparent; box-shadow: 0 10px 30px rgba(251, 191, 36, 0.22); }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(251, 191, 36, 0.34); }
+    .btn-secondary { background: var(--bg-elevated); color: var(--text); }
+    .btn-secondary:hover { border-color: rgba(148, 163, 184, 0.35); background: #131d2e; }
+    .terminal { max-width: 840px; margin: 0 auto; text-align: left; background: #0a101b; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.06); overflow: hidden; }
+    .terminal-bar { display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; background: rgba(15, 23, 36, 0.92); border-bottom: 1px solid var(--border); }
+    .dots { display: flex; gap: 7px; }
+    .dots span { width: 10px; height: 10px; border-radius: 50%; }
+    .dots span:nth-child(1) { background: #ef4444; opacity: 0.85; }
+    .dots span:nth-child(2) { background: #f59e0b; opacity: 0.85; }
+    .dots span:nth-child(3) { background: #10b981; opacity: 0.85; }
+    .terminal-title { font-family: var(--mono); font-size: 0.76rem; color: var(--text-dim); }
+    .copy-btn { font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; }
+    .copy-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .terminal pre { padding: 18px 22px; font-family: var(--mono); font-size: 0.83rem; line-height: 1.7; overflow-x: auto; color: #e2e8f0; }
+    .terminal-out { border-top: 1px solid var(--border); background: rgba(7, 11, 18, 0.65); padding: 14px 22px 18px; font-family: var(--mono); font-size: 0.81rem; line-height: 1.65; color: #cbd5e1; }
+    .terminal-out-label { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+    .terminal-note { margin-top: 8px; font-size: 0.76rem; color: var(--text-dim); }
+    .prompt { color: var(--accent); user-select: none; }
+    .cmd-comment { color: var(--text-dim); }
+    .cmd-flag { color: var(--accent-2); }
+    .out-accent { color: var(--accent-2); font-weight: 600; }
+    section { padding: 54px 0; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
+    .kicker { font-family: var(--mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 6px; }
+    h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -0.025em; }
+    .section-desc { color: var(--text-muted); max-width: 540px; font-size: 0.95rem; }
+    .section-desc code { font-family: var(--mono); font-size: 0.84rem; color: var(--accent); background: rgba(251, 191, 36, 0.08); padding: 2px 6px; border-radius: 5px; }
+    .model-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; backdrop-filter: blur(8px); transition: border-color 0.2s ease, transform 0.2s ease; }
+    .card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+    .formula-badge { display: inline-block; font-family: var(--mono); font-size: 0.76rem; color: var(--accent); background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.25); padding: 3px 8px; border-radius: 6px; margin-bottom: 10px; }
+    .card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
+    .card p { font-size: 0.86rem; color: var(--text-muted); }
+    .meta-strip { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .mini-card { background: rgba(13, 20, 32, 0.7); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: flex; align-items: center; gap: 12px; }
+    .mini-icon { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.24); color: var(--accent); font-family: var(--mono); font-size: 0.76rem; font-weight: 700; flex-shrink: 0; }
+    .mini-card strong { display: block; font-size: 0.92rem; font-weight: 600; }
+    .mini-card span { font-size: 0.82rem; color: var(--text-muted); }
+    .demo-shell { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42); }
+    .preset-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .preset-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-btn { font-family: var(--mono); font-size: 0.79rem; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; transition: all 0.15s ease; }
+    .preset-btn:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.35); }
+    .preset-btn.active { background: rgba(251, 191, 36, 0.14); border-color: var(--accent); color: var(--accent); }
+    .units-note { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); }
+    .demo-grid { display: grid; grid-template-columns: 330px 1fr; gap: 24px; align-items: start; }
+    .control-panel { background: rgba(7, 11, 18, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: grid; gap: 14px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .input-group { display: flex; flex-direction: column; gap: 5px; }
+    .input-group label { font-size: 0.78rem; color: var(--text-muted); display: flex; justify-content: space-between; font-weight: 500; }
+    .num-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0a101b; color: var(--text); font-family: var(--mono); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+    .num-input:focus { outline: none; border-color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .warn-box { display: none; padding: 10px 12px; border-radius: 8px; background: rgba(251, 113, 133, 0.12); border: 1px solid rgba(251, 113, 133, 0.36); color: #fda4af; font-size: 0.82rem; font-family: var(--mono); }
+    .warn-box.show { display: block; }
+    .output-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi-card { background: rgba(7, 11, 18, 0.58); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi-label { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin-bottom: 4px; }
+    .kpi-val { font-family: var(--mono); font-size: 1.38rem; font-weight: 700; color: var(--text); }
+    .mos-pill { display: inline-block; font-family: var(--mono); font-size: 1.05rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; margin-top: 2px; }
+    .mos-pos { background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.32); color: #34d399; }
+    .mos-neg { background: rgba(251, 113, 133, 0.14); border: 1px solid rgba(251, 113, 133, 0.32); color: #fb7185; }
+    .chart-box { background: rgba(7, 11, 18, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .chart-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.85rem; }
+    .chart-legend { display: flex; gap: 14px; font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); }
+    .dot-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+    .table-wrap { background: rgba(7, 11, 18, 0.55); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .table-header-bar { display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; border-bottom: 1px solid var(--border); background: rgba(15, 23, 36, 0.85); font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); }
+    table { width: 100%; border-collapse: collapse; text-align: center; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); font-size: 0.86rem; font-family: var(--mono); }
+    th:last-child, td:last-child { border-right: none; }
+    tr:last-child td { border-bottom: none; }
+    th { font-size: 0.74rem; color: var(--text-dim); background: rgba(15, 23, 36, 0.45); }
+    .cell-under { color: #34d399; background: rgba(52, 211, 153, 0.08); }
+    .cell-over { color: #fb7185; background: rgba(251, 113, 133, 0.08); }
+    .cell-base { outline: 1px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+    .cli-preview { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #0a101b; border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }
+    .cli-preview code { font-family: var(--mono); font-size: 0.78rem; color: #cbd5e1; overflow-x: auto; white-space: nowrap; }
+    .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    details { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; transition: border-color 0.2s ease; }
+    details[open] { border-color: var(--border-strong); }
+    summary { list-style: none; cursor: pointer; font-weight: 600; font-size: 0.97rem; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '+'; content: '+'  / ''; font-family: var(--mono); color: var(--accent); font-size: 1.15rem; flex-shrink: 0; }
+    details[open] > summary::after { content: '\2212'; content: '\2212'  / ''; }
+    details p { margin-top: 12px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.6; }
+    details code { font-family: var(--mono); font-size: 0.82rem; color: var(--accent); background: rgba(251, 191, 36, 0.08); padding: 2px 6px; border-radius: 5px; }
+    footer { border-top: 1px solid var(--border); padding: 34px 0 48px; margin-top: 24px; }
+    .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 0.88rem; color: var(--text-dim); }
+    .footer-links { display: flex; align-items: center; gap: 16px; }
+    .footer-links a:hover { color: var(--accent); }
+    .disclaimer { color: var(--text-muted); font-weight: 500; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+     }
+    @media (max-width: 980px) { .model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .demo-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .meta-strip { grid-template-columns: 1fr; }
+    .faq-grid { grid-template-columns: 1fr; }
+     }
+    @media (max-width: 600px) { .nav-links a:not(.nav-cta):not(.nav-social) { display: none; }
+    .model-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    th, td { padding: 9px 8px; font-size: 0.78rem; }
+     }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="#" class="brand">
+        <span class="brand-mark">SV</span>
+        <span>stock-valuation</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#model">DCF Model</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#demo">Calculator</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://t.me/yyexe" target="_blank" rel="noopener noreferrer" aria-label="Telegram @yyexe" title="Telegram @yyexe" class="nav-social"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M21.944 4.112a1.25 1.25 0 0 0-1.355-.202L2.768 11.177a1.15 1.15 0 0 0 .084 2.164l4.53 1.483 1.755 5.458a1.05 1.05 0 0 0 1.737.417l2.548-2.487 4.745 3.495a1.22 1.22 0 0 0 1.918-.723l2.927-15.49a1.25 1.25 0 0 0-.068-1.382ZM18.43 7.64l-8.442 7.56a.55.55 0 0 0-.176.33l-.34 2.707-.948-2.95 9.906-7.647Z"/></svg></a>
+        <a href="#discord" class="nav-social" title="Discord: yyexee (click to copy)" aria-label="Discord: yyexee" onclick="navigator.clipboard&&navigator.clipboard.writeText('yyexee');return false;"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.33c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/></svg></a>
+        <a href="https://github.com/stock-valuation" class="nav-cta" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="badge">
+          <span class="badge-dot"></span>
+          Open-Source Python CLI · 10-Year DCF · Gordon Growth Terminal Value
+        </div>
+        <h1>Stock Valuation</h1>
+        <p class="hero-sub">
+          Spreadsheet-free intrinsic value calculator in auditable pure Python. Discount projected free cash flows, compute Gordon growth terminal value, and measure margin of safety against market price.
+        </p>
+        <div class="hero-actions">
+          <a href="#demo" class="btn btn-primary">Open DCF Workbench</a>
+          <a href="#quickstart" class="btn btn-secondary">Run Quick Start</a>
+        </div>
+
+        <div class="terminal" id="quickstart">
+          <div class="terminal-bar">
+            <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="terminal-title">bash — stock-valuation</span>
+            <button type="button" class="copy-btn" id="copyCmdBtn">Copy</button>
+          </div>
+          <pre id="quickStartCode"><span class="cmd-comment"># Clone the repository and run a 10-year DCF ($M FCF &amp; M shares)</span>
+<span class="prompt">$ </span>git clone https://github.com/stock-valuation.git
+<span class="prompt">$ </span>cd stock-valuation
+<span class="prompt">$ </span>python -m stock_valuation dcf <span class="cmd-flag">--fcf 4000 --growth 0.08 --years 10 --discount 0.09 --terminal 0.025 --shares 100 --price 90</span></pre>
+          <div class="terminal-out" aria-label="Real CLI output">
+            <span class="terminal-out-label">Verified CLI Output</span>
+            <div>Intrinsic value per share: <span class="out-accent">$955.59</span></div>
+            <div>Margin of safety at $90.0: <span class="out-accent">90.6%</span></div>
+            <div class="terminal-note">
+              Keep FCF and shares in matching units (e.g. $4,000M / 100M shares, or README default --fcf 100 --shares 1000 for $100B / 1B).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="model">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Auditable Core Formula</div>
+            <h2>Four-Step DCF Breakdown</h2>
+          </div>
+          <p class="section-desc">
+            All valuation math lives in a single 17-line <code>core.py</code> module with explicit assumptions and zero hidden adjustments.
+          </p>
+        </div>
+
+        <div class="model-grid">
+          <article class="card">
+            <span class="formula-badge">PV_cf = &Sigma; FCF_t / (1 + r)^t</span>
+            <h3>Explicit Cash Flows</h3>
+            <p>Compounds base free cash flow at constant annual growth <code>g</code> across years <code>1..N</code> and discounts each year back at WACC.</p>
+          </article>
+
+          <article class="card">
+            <span class="formula-badge">TV = FCF_N(1 + g_t) / (r &minus; g_t)</span>
+            <h3>Gordon Terminal Value</h3>
+            <p>Captures perpetual post-horizon cash flows at terminal growth <code>g_t</code>, discounted back by <code>(1 + r)^N</code>.</p>
+          </article>
+
+          <article class="card">
+            <span class="formula-badge">r &gt; g_t required</span>
+            <h3>Discount Rate / WACC</h3>
+            <p>Enforces the Gordon growth convergence constraint strictly: if discount rate <code>r &lt;= g_t</code>, the CLI raises a clear validation error.</p>
+          </article>
+
+          <article class="card">
+            <span class="formula-badge">MoS = (IV &minus; P) / IV</span>
+            <h3>Margin of Safety</h3>
+            <p>Divides enterprise value by diluted shares to yield intrinsic value per share and compares directly against your current market price.</p>
+          </article>
+        </div>
+
+        <div class="meta-strip">
+          <div class="mini-card">
+            <div class="mini-icon">0</div>
+            <div>
+              <strong>Zero Dependencies</strong>
+              <span>Pure Python standard library with instant startup and deterministic rounding.</span>
+            </div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-icon">17L</div>
+            <div>
+              <strong>Auditable One-File Math</strong>
+              <span>Read every line of <code>dcf_value()</code> and <code>margin_of_safety()</code> in seconds.</span>
+            </div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-icon">3x3</div>
+            <div>
+              <strong>Sensitivity Ready</strong>
+              <span>Stress-test discount rate and terminal growth side by side before sizing a thesis.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Interactive Valuation Workbench</div>
+            <h2>10-Year DCF &amp; Sensitivity Matrix</h2>
+          </div>
+          <p class="section-desc">
+            Select a scenario preset or tune cash flow, growth, and discount assumptions to inspect present-value cash flows and a live 3&times;3 sensitivity grid.
+          </p>
+        </div>
+
+        <div class="demo-shell">
+          <div class="preset-bar">
+            <div class="preset-btns" role="group" aria-label="DCF scenario presets">
+              <button type="button" class="preset-btn active" data-preset="compounder">Quality Compounder</button>
+              <button type="button" class="preset-btn" data-preset="cashcow">Mature Cash Cow</button>
+              <button type="button" class="preset-btn" data-preset="hightech">High-Growth Tech</button>
+              <button type="button" class="preset-btn" data-preset="cli">CLI Example ($955.59)</button>
+            </div>
+            <span class="units-note">Units: FCF in $M · Shares in M · Price in $/share</span>
+          </div>
+
+          <div class="demo-grid">
+            <div class="control-panel">
+              <div class="field-row">
+                <div class="input-group">
+                  <label for="inFcf"><span>Base FCF ($M)</span></label>
+                  <input type="number" id="inFcf" class="num-input" min="1" step="100" value="5000" />
+                </div>
+                <div class="input-group">
+                  <label for="inShares"><span>Shares (M)</span></label>
+                  <input type="number" id="inShares" class="num-input" min="0.1" step="10" value="500" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="input-group">
+                  <label for="inGrowth"><span>FCF Growth (%)</span></label>
+                  <input type="number" id="inGrowth" class="num-input" min="-20" max="50" step="0.5" value="10" />
+                </div>
+                <div class="input-group">
+                  <label for="inPrice"><span>Market Price ($)</span></label>
+                  <input type="number" id="inPrice" class="num-input" min="0.01" step="1" value="195" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="input-group">
+                  <label for="inDiscount"><span>Discount Rate (%)</span></label>
+                  <input type="number" id="inDiscount" class="num-input" min="1" max="30" step="0.25" value="9" />
+                </div>
+                <div class="input-group">
+                  <label for="inTerminal"><span>Terminal Gr. (%)</span></label>
+                  <input type="number" id="inTerminal" class="num-input" min="0" max="10" step="0.25" value="2.5" />
+                </div>
+              </div>
+
+              <div class="input-group">
+                <label for="inYears"><span>Projection Horizon</span><span class="tabular" id="yearsLabel">10 years</span></label>
+                <input type="range" id="inYears" min="5" max="15" step="1" value="10" />
+              </div>
+
+              <div class="warn-box" id="warnBox" role="alert">
+                Discount rate must strictly exceed terminal growth (r &gt; g_t).
+              </div>
+            </div>
+
+            <div class="output-panel">
+              <div class="kpi-grid tabular">
+                <div class="kpi-card">
+                  <div class="kpi-label">Intrinsic / Share</div>
+                  <div class="kpi-val" id="kpiIntrinsic">$211.79</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">Margin of Safety</div>
+                  <div><span class="mos-pill mos-pos" id="kpiMos">+7.9%</span></div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">Enterprise Value</div>
+                  <div class="kpi-val" id="kpiEv">$105,895M</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">Terminal PV Share</div>
+                  <div class="kpi-val" id="kpiTvShare">58.3%</div>
+                </div>
+              </div>
+
+              <div class="chart-box">
+                <div class="chart-head">
+                  <strong style="font-size:0.9rem;">Discounted Cash Flow Schedule (PV)</strong>
+                  <div class="chart-legend">
+                    <span><span class="dot-swatch" style="background:#fbbf24;"></span>Annual FCF PV</span>
+                    <span><span class="dot-swatch" style="background:#34d399;"></span>Terminal Value PV</span>
+                  </div>
+                </div>
+                <svg id="dcfChart" viewBox="0 0 680 210" width="100%" height="210" role="img" aria-label="Discounted cash flow bar chart"></svg>
+              </div>
+
+              <div class="table-wrap">
+                <div class="table-header-bar">
+                  <span>3&times;3 Sensitivity Matrix (Intrinsic Value / Share)</span>
+                  <span class="tabular" id="sensPriceRef">vs Market $195.00</span>
+                </div>
+                <div style="overflow-x: auto;">
+                  <table class="tabular" id="sensTable">
+                    <thead id="sensHead"></thead>
+                    <tbody id="sensBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="cli-preview">
+                <code id="liveCliCmd">python -m stock_valuation dcf --fcf 5000 --growth 0.1 --years 10 --discount 0.09 --terminal 0.025 --shares 500 --price 195</code>
+                <button type="button" class="copy-btn" id="copyLiveBtn">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Documentation</div>
+            <h2 id="faq-heading">Frequently Asked Questions</h2>
+          </div>
+        </div>
+
+        <div class="faq-grid">
+          <details open>
+            <summary>How should I match FCF and share count units?</summary>
+            <p>
+              Keep <code>--fcf</code> and <code>--shares</code> in the same scale factor. For example, pass <code>$4,000M</code> FCF with <code>100M</code> shares (<code>--fcf 4000 --shares 100</code>), or billions for both, so per-share value resolves directly in dollars.
+            </p>
+          </details>
+
+          <details open>
+            <summary>Why must discount rate exceed terminal growth?</summary>
+            <p>
+              Gordon growth terminal value uses the perpetuity denominator <code>discount − terminal</code>. If terminal growth meets or exceeds your discount rate, the perpetuity diverges to infinity and the CLI raises a <code>ValueError</code>.
+            </p>
+          </details>
+
+          <details>
+            <summary>What discount rate and terminal growth are typical?</summary>
+            <p>
+              For mature US equities, analysts commonly test discount rates between <code>8%</code> and <code>12%</code> alongside conservative terminal growth rates of <code>2%</code> to <code>3%</code> in line with long-run nominal GDP.
+            </p>
+          </details>
+
+          <details>
+            <summary>Is this tool financial or investment advice?</summary>
+            <p>
+              No. <code>stock-valuation</code> is an educational open-source CLI for testing discounted cash flow arithmetic and sensitivity assumptions. Educational use only.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div class="footer-links">
+        <span>stock-valuation · Open-Source Python CLI</span>
+        <a href="https://github.com/stock-valuation" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+      <span class="disclaimer">Educational use only. Not investment advice.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        compounder: { fcf: 5000, growth: 10, years: 10, discount: 9, terminal: 2.5, shares: 500, price: 195 },
+        cashcow: { fcf: 8000, growth: 4, years: 10, discount: 8.5, terminal: 2, shares: 1000, price: 130 },
+        hightech: { fcf: 2500, growth: 16, years: 10, discount: 10.5, terminal: 3, shares: 300, price: 260 },
+        cli: { fcf: 4000, growth: 8, years: 10, discount: 9, terminal: 2.5, shares: 100, price: 90 }
+      };
+
+      const el = {
+        fcf: document.getElementById('inFcf'),
+        growth: document.getElementById('inGrowth'),
+        years: document.getElementById('inYears'),
+        discount: document.getElementById('inDiscount'),
+        terminal: document.getElementById('inTerminal'),
+        shares: document.getElementById('inShares'),
+        price: document.getElementById('inPrice'),
+        yearsLabel: document.getElementById('yearsLabel'),
+        warnBox: document.getElementById('warnBox'),
+        kpiIntrinsic: document.getElementById('kpiIntrinsic'),
+        kpiMos: document.getElementById('kpiMos'),
+        kpiEv: document.getElementById('kpiEv'),
+        kpiTvShare: document.getElementById('kpiTvShare'),
+        chart: document.getElementById('dcfChart'),
+        sensPriceRef: document.getElementById('sensPriceRef'),
+        sensHead: document.getElementById('sensHead'),
+        sensBody: document.getElementById('sensBody'),
+        liveCliCmd: document.getElementById('liveCliCmd')
+      };
+
+      const presetBtns = document.querySelectorAll('.preset-btn');
+
+      function computeDcf(fcf, growth, years, discount, terminal, shares, price) {
+        if (discount <= terminal || shares <= 0 || fcf < 0) return null;
+        let pv = 0;
+        let cash = fcf;
+        const annualPvs = [];
+        for (let t = 1; t <= years; t++) {
+          cash = cash * (1 + growth);
+          const dcf = cash / Math.pow(1 + discount, t);
+          pv += dcf;
+          annualPvs.push({ year: t, pv: dcf });
+        }
+        const tv = cash * (1 + terminal) / (discount - terminal);
+        const pvTv = tv / Math.pow(1 + discount, years);
+        const ev = pv + pvTv;
+        const perShare = shares > 0 ? ev / shares : 0;
+        const mos = perShare > 0 && price > 0 ? ((perShare - price) / perShare) * 100 : 0;
+        return { pv, pvTv, ev, perShare, mos, annualPvs };
+      }
+
+      function renderChart(annualPvs, pvTv) {
+        const W = 680, H = 210;
+        const padL = 46, padR = 16, padT = 20, padB = 30;
+        const bars = annualPvs.map(d => ({ label: 'Y' + d.year, val: d.pv, isTv: false }));
+        bars.push({ label: 'TV', val: pvTv, isTv: true });
+
+        const maxVal = Math.max(1, ...bars.map(b => b.val));
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const step = plotW / bars.length;
+        const barW = Math.max(14, step * 0.64);
+
+        let svg = '';
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + (plotH * i) / 3;
+          const tick = maxVal * (1 - i / 3);
+          const lbl = tick >= 1000 ? (tick / 1000).toFixed(1) + 'k' : Math.round(tick);
+          svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3 3"/>';
+          svg += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" fill="#64748b" font-size="10" font-family="JetBrains Mono, monospace">' + lbl + '</text>';
+        }
+
+        bars.forEach((b, idx) => {
+          const x = padL + idx * step + (step - barW) / 2;
+          const h = Math.max(2, (b.val / maxVal) * plotH);
+          const y = padT + plotH - h;
+          const fill = b.isTv ? '#34d399' : '#fbbf24';
+          const op = b.isTv ? '0.92' : '0.82';
+          svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4" fill="' + fill + '" fill-opacity="' + op + '"/>';
+          svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="' + (b.isTv ? '#6ee7b7' : '#94a3b8') + '" font-size="10" font-family="JetBrains Mono, monospace">' + b.label + '</text>';
+        });
+
+        el.chart.innerHTML = svg;
+      }
+
+      function renderSensitivity(fcf, growth, years, discount, terminal, shares, price) {
+        const dOffsets = [-0.01, 0, 0.01];
+        const tOffsets = [-0.005, 0, 0.005];
+        el.sensPriceRef.textContent = 'vs Market $' + price.toFixed(2);
+
+        let headHtml = '<tr><th>WACC \\ Terminal</th>';
+        tOffsets.forEach(to => {
+          const tv = ((terminal + to) * 100).toFixed(2) + '%';
+          headHtml += '<th>' + tv + (to === 0 ? ' (Base)' : '') + '</th>';
+        });
+        headHtml += '</tr>';
+        el.sensHead.innerHTML = headHtml;
+
+        let bodyHtml = '';
+        dOffsets.forEach(doff => {
+          const dr = discount + doff;
+          bodyHtml += '<tr><th>' + (dr * 100).toFixed(2) + '%' + (doff === 0 ? ' (Base)' : '') + '</th>';
+          tOffsets.forEach(toff => {
+            const tr = terminal + toff;
+            const res = computeDcf(fcf, growth, years, dr, tr, shares, price);
+            const isBase = doff === 0 && toff === 0;
+            if (!res) {
+              bodyHtml += '<td class="' + (isBase ? 'cell-base' : '') + '">N/A</td>';
+            } else {
+              const cls = (res.perShare >= price ? 'cell-under' : 'cell-over') + (isBase ? ' cell-base' : '');
+              bodyHtml += '<td class="' + cls + '">$' + res.perShare.toFixed(2) + '</td>';
+            }
+          });
+          bodyHtml += '</tr>';
+        });
+        el.sensBody.innerHTML = bodyHtml;
+      }
+
+      function update() {
+        const fcf = parseFloat(el.fcf.value) || 0;
+        const growth = (parseFloat(el.growth.value) || 0) / 100;
+        const years = Math.max(5, Math.min(15, parseInt(el.years.value, 10) || 10));
+        const discount = (parseFloat(el.discount.value) || 0) / 100;
+        const terminal = (parseFloat(el.terminal.value) || 0) / 100;
+        const shares = parseFloat(el.shares.value) || 0;
+        const price = parseFloat(el.price.value) || 0;
+
+        el.yearsLabel.textContent = years + ' years';
+        el.liveCliCmd.textContent =
+          'python -m stock_valuation dcf --fcf ' + fcf +
+          ' --growth ' + Number(growth.toFixed(4)) +
+          ' --years ' + years +
+          ' --discount ' + Number(discount.toFixed(4)) +
+          ' --terminal ' + Number(terminal.toFixed(4)) +
+          ' --shares ' + shares +
+          ' --price ' + price;
+
+        const res = computeDcf(fcf, growth, years, discount, terminal, shares, price);
+        if (!res) {
+          el.warnBox.classList.add('show');
+          el.kpiIntrinsic.textContent = 'Invalid';
+          el.kpiMos.textContent = '—';
+          el.kpiMos.className = 'mos-pill mos-neg';
+          el.kpiEv.textContent = '—';
+          el.kpiTvShare.textContent = '—';
+          el.chart.innerHTML = '';
+          renderSensitivity(fcf, growth, years, discount, terminal, shares, price);
+          return;
+        }
+
+        el.warnBox.classList.remove('show');
+        el.kpiIntrinsic.textContent = '$' + res.perShare.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        const mosStr = (res.mos >= 0 ? '+' : '\u2212') + Math.abs(res.mos).toFixed(1) + '%';
+        el.kpiMos.textContent = mosStr;
+        el.kpiMos.className = 'mos-pill ' + (res.mos >= 0 ? 'mos-pos' : 'mos-neg');
+
+        el.kpiEv.textContent = res.ev >= 1000
+          ? '$' + (res.ev / 1000).toFixed(2) + 'B'
+          : '$' + Math.round(res.ev).toLocaleString('en-US') + 'M';
+
+        const tvShare = res.ev > 0 ? (res.pvTv / res.ev) * 100 : 0;
+        el.kpiTvShare.textContent = tvShare.toFixed(1) + '%';
+
+        renderChart(res.annualPvs, res.pvTv);
+        renderSensitivity(fcf, growth, years, discount, terminal, shares, price);
+      }
+
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          presetBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = PRESETS[btn.dataset.preset];
+          el.fcf.value = p.fcf;
+          el.growth.value = p.growth;
+          el.years.value = p.years;
+          el.discount.value = p.discount;
+          el.terminal.value = p.terminal;
+          el.shares.value = p.shares;
+          el.price.value = p.price;
+          update();
+        });
+      });
+
+      [el.fcf, el.growth, el.years, el.discount, el.terminal, el.shares, el.price].forEach(input => {
+        input.addEventListener('input', () => {
+          presetBtns.forEach(b => b.classList.remove('active'));
+          update();
+        });
+      });
+
+      function bindCopy(btnId, getText) {
+        const btn = document.getElementById(btnId);
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(getText());
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+          } catch (_) {
+            btn.textContent = 'Select & Copy';
+          }
+        });
+      }
+
+      bindCopy('copyCmdBtn', () => [
+        'git clone https://github.com/stock-valuation.git',
+        'cd stock-valuation',
+        'python -m stock_valuation dcf --fcf 4000 --growth 0.08 --years 10 --discount 0.09 --terminal 0.025 --shares 100 --price 90'
+      ].join('\n'));
+
+      bindCopy('copyLiveBtn', () => el.liveCliCmd.textContent);
+
+      update();
+    })();
+  </script>
+</body>
+</html>
