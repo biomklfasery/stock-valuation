@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://biomklfasery.github.io/stock-valuation/sitemap.xml
