@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="https://biomklfasery.github.io/stock-valuation/">
+    <img src="docs/assets/banner.svg" alt="Stock Valuation" width="840">
+  </a>
+</p>
+
+<a href="https://biomklfasery.github.io/stock-valuation/">⬆️ Open the Stock Valuation website</a>
+
 # Stock Valuation — DCF & Intrinsic Value Calculator
 
 > **Stock valuation** without the spreadsheet: a DCF model that turns free cash flow, growth and discount rate into an intrinsic value per share and a margin of safety.
