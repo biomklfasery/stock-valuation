@@ -54,3 +54,18 @@ Sample output:
 ## Disclaimer
 
 Educational and informational use only. Not investment advice.
+
+## Citation
+
+```bibtex
+@software{stock-valuation,
+  title = {Stock Valuation},
+  author = {biomklfasery},
+  year = {2026},
+  url = {https://github.com/biomklfasery/stock-valuation}
+}
+```
+
+Architecture: `core.py` (pure stdlib) → `__main__.py` (CLI) → `data/` (bundled CSV) → `docs/` (GitHub Pages landing).
+
+Code: https://github.com/biomklfasery/stock-valuation
