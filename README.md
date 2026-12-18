@@ -69,3 +69,7 @@ Educational and informational use only. Not investment advice.
 Architecture: `core.py` (pure stdlib) → `__main__.py` (CLI) → `data/` (bundled CSV) → `docs/` (GitHub Pages landing).
 
 Code: https://github.com/biomklfasery/stock-valuation
+
+## Markets & indices
+
+Use it on any US-listed company — S&P 500, Nasdaq-100 or Dow Jones Industrial Average constituents, as well as ADRs tied to the Hang Seng Index or FTSE 100 — with your own free-cash-flow assumptions.
